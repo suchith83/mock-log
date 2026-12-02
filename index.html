@@ -1,0 +1,959 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#f7f7f5">
+<title>Mock Log</title>
+<style>
+  :root {
+    --bg: #f7f7f5;
+    --card: #ffffff;
+    --text: #1b1b1b;
+    --muted: #6b6b68;
+    --line: #e3e3de;
+    --accent: #2f6fdb;
+    --accent-soft: #e7eefc;
+    --on-accent: #ffffff;
+    --good: #1d8457;
+    --good-soft: #e2f3ea;
+    --bad: #c5443a;
+    --bad-soft: #fbe8e6;
+    --note: #fdf4dd;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #141414;
+      --card: #1d1d1d;
+      --text: #ececec;
+      --muted: #9a9a96;
+      --line: #2e2e2c;
+      --accent: #6b9cf0;
+      --accent-soft: #1f2a3f;
+      --on-accent: #0d1a30;
+      --good: #4cc28a;
+      --good-soft: #17301f;
+      --bad: #ef7d73;
+      --bad-soft: #3a1d1a;
+      --note: #2e2816;
+    }
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0;
+    font: 15px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans", sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    -webkit-tap-highlight-color: transparent;
+  }
+  button { font: inherit; color: inherit; cursor: pointer; }
+
+  .topbar {
+    position: sticky;
+    top: 0;
+    z-index: 10;
+    background: var(--bg);
+    border-bottom: 1px solid var(--line);
+  }
+  .topbar-inner { max-width: 560px; margin: 0 auto; padding: 10px 16px 8px; }
+  .brand { font-weight: 700; font-size: 16px; padding: 2px 0; }
+  .steps { display: flex; gap: 4px; overflow-x: auto; }
+  .step {
+    border: 0;
+    background: transparent;
+    padding: 6px 9px;
+    border-radius: 999px;
+    font-size: 13px;
+    color: var(--muted);
+    white-space: nowrap;
+  }
+  .step.on { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+  .live { font-size: 13px; color: var(--muted); margin-top: 8px; }
+  .live b { color: var(--text); }
+
+  main { max-width: 560px; margin: 0 auto; padding: 16px 16px 110px; }
+  h1 { font-size: 22px; line-height: 1.25; margin: 6px 0 8px; }
+  h2 { font-size: 16px; margin: 28px 0 8px; }
+  p { margin: 8px 0; }
+  .hint { color: var(--muted); font-size: 14px; }
+  .small { font-size: 13px; }
+  .muted { color: var(--muted); font-weight: 400; }
+  .center { text-align: center; }
+
+  .note {
+    background: var(--note);
+    border-radius: 10px;
+    padding: 12px 14px;
+    margin: 16px 0;
+    font-size: 14px;
+  }
+  .card {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 14px;
+    margin: 10px 0;
+  }
+
+  .field { display: block; margin: 18px 0; font-weight: 600; font-size: 14px; }
+  input[type="text"], input[type="date"], input[type="number"], select, textarea {
+    display: block;
+    width: 100%;
+    margin-top: 6px;
+    font: inherit;
+    font-weight: 400;
+    padding: 11px 12px;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    background: var(--card);
+    color: var(--text);
+  }
+  textarea { resize: vertical; }
+
+  .seg { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+  .chip {
+    border: 1px solid var(--line);
+    background: var(--card);
+    border-radius: 999px;
+    padding: 8px 13px;
+    font-size: 14px;
+    font-weight: 400;
+  }
+  .chip[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+
+  .actions {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 10;
+    display: flex;
+    justify-content: center;
+    gap: 10px;
+    padding: 12px 16px calc(12px + env(safe-area-inset-bottom));
+    background: var(--bg);
+    border-top: 1px solid var(--line);
+  }
+  .btn {
+    flex: 1;
+    max-width: 260px;
+    padding: 13px 16px;
+    border: 0;
+    border-radius: 12px;
+    background: var(--accent);
+    color: var(--on-accent);
+    font-weight: 600;
+  }
+  .btn.secondary { background: var(--card); color: var(--text); border: 1px solid var(--line); }
+  .link { border: 0; background: none; color: var(--accent); padding: 8px; font-size: 14px; }
+
+  .mocks { list-style: none; padding: 0; margin: 0; }
+  .mocks li { display: flex; align-items: center; gap: 10px; }
+  .mocks .open { flex: 1; text-align: left; border: 0; background: none; padding: 0; }
+  .mocks .meta { display: block; color: var(--muted); font-size: 13px; }
+
+  .qrow {
+    display: grid;
+    grid-template-columns: 30px repeat(3, minmax(0, 1fr)) 4px repeat(2, minmax(0, 1fr));
+    gap: 5px;
+    align-items: center;
+  }
+  .qlist { list-style: none; padding: 0; margin: 8px 0 0; }
+  .qlist .qrow { padding: 5px 0; border-bottom: 1px solid var(--line); }
+  .qhead { font-size: 12px; color: var(--muted); text-align: center; margin-top: 8px; }
+  .qn { font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .qrow button {
+    height: 38px;
+    padding: 0;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: var(--card);
+    font-size: 13px;
+  }
+  .qrow button.conf.on { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); font-weight: 600; }
+  .qrow button.result.on[data-val="R"] { background: var(--good-soft); border-color: var(--good); color: var(--good); font-weight: 700; }
+  .qrow button.result.on[data-val="W"] { background: var(--bad-soft); border-color: var(--bad); color: var(--bad); font-weight: 700; }
+
+  .wc-head { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; }
+  .tag { font-size: 12px; padding: 2px 8px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); }
+  .tag.bad { background: var(--bad-soft); color: var(--bad); }
+
+  .score { font-size: 34px; font-weight: 700; line-height: 1.1; font-variant-numeric: tabular-nums; }
+  .score span { font-size: 15px; font-weight: 400; color: var(--muted); }
+  .good { color: var(--good); }
+  .bad { color: var(--bad); }
+
+  table { width: 100%; border-collapse: collapse; font-size: 14px; font-variant-numeric: tabular-nums; }
+  th, td { padding: 9px 6px; border-bottom: 1px solid var(--line); text-align: right; }
+  th { font-size: 12px; font-weight: 500; color: var(--muted); }
+  th:first-child, td:first-child { text-align: left; }
+
+  .bars { display: grid; gap: 10px; }
+  .bar-label { display: flex; justify-content: space-between; font-size: 14px; }
+  .bar { height: 8px; border-radius: 4px; background: var(--line); margin-top: 4px; overflow: hidden; }
+  .bar span { display: block; height: 100%; background: var(--accent); border-radius: 4px; }
+
+  .insights { padding-left: 18px; margin: 8px 0; }
+  .insights li { margin: 6px 0; }
+
+  .toast {
+    position: fixed;
+    left: 50%;
+    bottom: 90px;
+    transform: translateX(-50%);
+    background: var(--text);
+    color: var(--bg);
+    padding: 9px 14px;
+    border-radius: 10px;
+    font-size: 14px;
+    z-index: 20;
+  }
+</style>
+</head>
+<body>
+<header class="topbar"><div class="topbar-inner" id="topbar"></div></header>
+<main id="app"></main>
+
+<script>
+const OWNER_NAME = "Suchith";
+const STORAGE_KEY = "mocklog.v1";
+
+const PAPERS = {
+  GS: {
+    label: "GS Paper I",
+    questions: 100,
+    right: 2,
+    wrong: 2 / 3,
+    subjects: [
+      "Polity", "Modern History", "Ancient & Medieval History", "Art & Culture", "Geography",
+      "Economy", "Environment", "Science & Tech", "International Relations", "Current Affairs", "Other",
+    ],
+  },
+  CSAT: {
+    label: "CSAT Paper II",
+    questions: 80,
+    right: 2.5,
+    wrong: 2.5 / 3,
+    subjects: ["Reading comprehension", "Maths", "Reasoning", "Data interpretation", "Other"],
+  },
+};
+
+const CONFIDENCE = [
+  { id: "S", label: "Sure" },
+  { id: "F", label: "50-50" },
+  { id: "G", label: "Guess" },
+];
+
+const REASONS = ["Not studied", "Studied, forgot", "Misread question", "Elimination went wrong", "Silly slip"];
+
+const REASON_TIPS = {
+  "Not studied": "That's a coverage gap: add these topics to your study plan rather than your revision.",
+  "Studied, forgot": "That's a revision gap: schedule a short revision of these topics this week.",
+  "Misread question": "That's a reading gap: slow down on statement questions and underline words like 'only', 'all' and 'not'.",
+  "Elimination went wrong": "You narrowed down and then picked wrong. Check your 50-50 accuracy above before cutting back on attempts.",
+  "Silly slip": "Keep the last few minutes to re-check option letters and bubbling.",
+};
+
+const BREAK_EVEN_BAND = 0.15;
+
+const STEPS = [
+  ["setup", "Details"],
+  ["answers", "Answers"],
+  ["wrong", "Wrong ones"],
+  ["report", "Report"],
+  ["send", "Send"],
+];
+
+const FEEDBACK = [
+  ["time", "How long did logging this mock take?", ["Under 5 min", "5-10 min", "10-20 min", "Over 20 min"]],
+  ["marked", "Did you mark Sure / 50-50 / Guess on your paper during the test?", ["Yes", "Filled from memory", "No"]],
+  ["useful", "Which part of the report was most useful?", ["Confidence", "50-50s left blank", "Sure but wrong", "Subjects", "Reasons", "Revise list", "None"]],
+  ["again", "Would you log your next mock here?", ["Yes", "Maybe", "No"]],
+];
+
+let store = load();
+const topbar = document.getElementById("topbar");
+const app = document.getElementById("app");
+
+function load() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(STORAGE_KEY));
+    if (saved && Array.isArray(saved.mocks)) return saved;
+  } catch (err) {}
+  return { name: "", mocks: [], currentId: null, view: "home" };
+}
+
+function save() {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(store));
+}
+
+function currentMock() {
+  return store.mocks.find((m) => m.id === store.currentId) || null;
+}
+
+function blankQuestion() {
+  return { conf: null, result: null, subject: "", reason: "", topic: "" };
+}
+
+function today() {
+  return new Date().toLocaleDateString("en-CA");
+}
+
+function newMock() {
+  const paper = PAPERS.GS;
+  return {
+    id: Date.now().toString(36),
+    created: Date.now(),
+    testName: "",
+    date: today(),
+    paper: "GS",
+    format: "full",
+    subject: "",
+    questions: Array.from({ length: paper.questions }, blankQuestion),
+    feedback: {},
+  };
+}
+
+function resize(mock, count) {
+  const n = Math.max(1, Math.min(200, Math.round(count) || 1));
+  while (mock.questions.length < n) mock.questions.push(blankQuestion());
+  mock.questions.length = n;
+}
+
+function esc(value) {
+  return String(value ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+}
+
+function fmt(x) {
+  return (Math.round(x * 100) / 100 + 0).toFixed(2);
+}
+
+function signed(x) {
+  return (x > 0 ? "+" : "") + fmt(x);
+}
+
+function pct(part, whole) {
+  return whole ? Math.round((100 * part) / whole) + "%" : "-";
+}
+
+function confLabel(id) {
+  return (CONFIDENCE.find((c) => c.id === id) || {}).label || "Not marked";
+}
+
+function subjectOf(mock, q) {
+  return mock.format === "sectional" ? mock.subject : q.subject;
+}
+
+function analyse(mock) {
+  const paper = PAPERS[mock.paper];
+  const result = {
+    total: mock.questions.length,
+    right: 0,
+    wrong: 0,
+    blank: { S: 0, F: 0, G: 0 },
+    bySubject: {},
+    byReason: {},
+    sureWrong: [],
+    revise: [],
+  };
+  mock.questions.forEach((q, i) => {
+    if (q.result === "R") {
+      result.right++;
+    } else if (q.result === "W") {
+      result.wrong++;
+      const subject = subjectOf(mock, q) || "Not tagged";
+      result.bySubject[subject] = (result.bySubject[subject] || 0) + 1;
+      if (q.reason) result.byReason[q.reason] = (result.byReason[q.reason] || 0) + 1;
+      if (q.conf === "S") result.sureWrong.push({ q: i + 1, subject });
+      if (q.topic.trim()) result.revise.push({ topic: q.topic.trim(), sure: q.conf === "S", reason: q.reason });
+    } else if (q.conf) {
+      result.blank[q.conf]++;
+    }
+  });
+  result.attempted = result.right + result.wrong;
+  result.score = result.right * paper.right - result.wrong * paper.wrong;
+  return result;
+}
+
+function tally(mocks) {
+  const buckets = { S: { n: 0, right: 0 }, F: { n: 0, right: 0 }, G: { n: 0, right: 0 }, none: { n: 0, right: 0 } };
+  mocks.forEach((m) =>
+    m.questions.forEach((q) => {
+      if (!q.result) return;
+      const b = buckets[q.conf || "none"];
+      b.n++;
+      if (q.result === "R") b.right++;
+    })
+  );
+  return buckets;
+}
+
+function perAttempt(bucket, paper) {
+  if (!bucket.n) return 0;
+  return (bucket.right * paper.right - (bucket.n - bucket.right) * paper.wrong) / bucket.n;
+}
+
+function loggedMocks(paperId) {
+  return store.mocks.filter((m) => m.paper === paperId && m.questions.some((q) => q.result));
+}
+
+function options(list, selected, placeholder) {
+  return [`<option value="">${esc(placeholder)}</option>`]
+    .concat(list.map((s) => `<option${s === selected ? " selected" : ""}>${esc(s)}</option>`))
+    .join("");
+}
+
+function seg(field, value, choices) {
+  return `<div class="seg">${choices
+    .map(([val, label]) => `<button type="button" class="chip" data-action="set" data-field="${field}" data-val="${val}" aria-pressed="${value === val}">${label}</button>`)
+    .join("")}</div>`;
+}
+
+function actions(...buttons) {
+  return `<div class="actions">${buttons.join("")}</div>`;
+}
+
+function goButton(view, label, secondary) {
+  return `<button type="button" class="btn${secondary ? " secondary" : ""}" data-action="go" data-view="${view}">${label}</button>`;
+}
+
+function rowHtml(q, i) {
+  const button = (kind, val, label, aria, on) =>
+    `<button type="button" class="${kind}${on ? " on" : ""}" data-action="${kind}" data-q="${i}" data-val="${val}" aria-pressed="${on}" aria-label="Question ${i + 1}: ${aria}">${label}</button>`;
+  return `<li class="qrow" data-row="${i}">
+    <span class="qn">${i + 1}</span>
+    ${CONFIDENCE.map((c) => button("conf", c.id, c.label, c.label, q.conf === c.id)).join("")}
+    <span></span>
+    ${button("result", "R", "&#10003;", "right", q.result === "R")}
+    ${button("result", "W", "&#10007;", "wrong", q.result === "W")}
+  </li>`;
+}
+
+function liveHtml(mock) {
+  const a = analyse(mock);
+  return `Attempted <b>${a.attempted}</b>/${a.total} &middot; Right <b>${a.right}</b> &middot; Wrong <b>${a.wrong}</b> &middot; Score <b>${fmt(a.score)}</b>`;
+}
+
+function renderTopbar(mock) {
+  if (store.view === "home" || !mock) {
+    topbar.innerHTML = `<div class="brand">Mock Log</div>`;
+    return;
+  }
+  const steps = STEPS.map(
+    ([view, label]) => `<button type="button" class="step${view === store.view ? " on" : ""}" data-action="go" data-view="${view}">${label}</button>`
+  ).join("");
+  let extra = "";
+  if (store.view === "answers") {
+    extra = `<div class="live" id="live">${liveHtml(mock)}</div>
+      <div class="qrow qhead"><span>Q</span><span>Sure</span><span>50-50</span><span>Guess</span><span></span><span>Right</span><span>Wrong</span></div>`;
+  }
+  topbar.innerHTML = `<nav class="steps">${steps}</nav>${extra}`;
+}
+
+const views = {
+  home() {
+    const mocks = [...store.mocks].sort((a, b) => b.created - a.created);
+    const list = mocks
+      .map((m) => {
+        const a = analyse(m);
+        const status = a.attempted ? `${fmt(a.score)} marks` : "Not filled yet";
+        return `<li class="card">
+          <button type="button" class="open" data-action="open" data-id="${m.id}">
+            <strong>${esc(m.testName || "Untitled mock")}</strong>
+            <span class="meta">${esc(m.date)} &middot; ${PAPERS[m.paper].label} &middot; ${status}</span>
+          </button>
+          <button type="button" class="link" data-action="delete" data-id="${m.id}">Delete</button>
+        </li>`;
+      })
+      .join("");
+    return `
+      <h1>Find out where your marks went</h1>
+      <p>Hi! ${OWNER_NAME} is testing a small tool for UPSC aspirants. After a mock test, enter your answers here and you get a report on where your marks went. It takes about 5 to 8 minutes.</p>
+      <div class="note"><strong>During your next mock:</strong> write <b>S</b> (sure), <b>50</b> (narrowed to two options) or <b>G</b> (guess) next to every question you answer. Write <b>50</b> on skipped questions you'd narrowed to two as well.</div>
+      <label class="field">Your name
+        <input type="text" data-bind="name" value="${esc(store.name)}" placeholder="So ${OWNER_NAME} knows who sent it" autocomplete="given-name">
+      </label>
+      ${mocks.length ? `<h2>Your mocks</h2><ul class="mocks">${list}</ul>` : ""}
+      <p class="hint small">Everything stays on this phone. Nothing is sent until you tap Send at the end.</p>
+      ${actions(`<button type="button" class="btn" data-action="new">Log a mock</button>`)}`;
+  },
+
+  setup(m) {
+    const paper = PAPERS[m.paper];
+    return `
+      <h1>About this mock</h1>
+      <label class="field">Test name
+        <input type="text" data-mock="testName" value="${esc(m.testName)}" placeholder="e.g. Vision FLT 5 or Forum Test 12">
+      </label>
+      <label class="field">Date
+        <input type="date" data-mock="date" value="${esc(m.date)}">
+      </label>
+      <div class="field">Paper
+        ${seg("paper", m.paper, [["GS", "GS Paper I"], ["CSAT", "CSAT"]])}
+      </div>
+      <div class="field">Type
+        ${seg("format", m.format, [["full", "Full-length"], ["sectional", "Sectional (one subject)"]])}
+      </div>
+      ${m.format === "sectional" ? `<label class="field">Subject<select data-mock="subject">${options(paper.subjects, m.subject, "Pick a subject")}</select></label>` : ""}
+      <label class="field">Number of questions
+        <input type="number" inputmode="numeric" min="1" max="200" data-mock="count" value="${m.questions.length}">
+      </label>
+      <p class="hint small">Marking: +${paper.right} for right, minus ${fmt(paper.wrong)} for wrong.</p>
+      ${actions(`<button type="button" class="btn secondary" data-action="home">All mocks</button>`, goButton("answers", "Next: answers"))}`;
+  },
+
+  answers(m) {
+    return `
+      <h1>Your answers</h1>
+      <p class="hint">For every question you answered, tap how sure you were, then &#10003; or &#10007; from the answer key. Leave skipped questions empty, unless you'd narrowed one down to two options: then tap 50-50 only.</p>
+      <p class="hint small">Check that the score at the top matches the score your test series gave you.</p>
+      <ol class="qlist">${m.questions.map(rowHtml).join("")}</ol>
+      ${actions(goButton("setup", "Back", true), goButton("wrong", "Next: wrong ones"))}`;
+  },
+
+  wrong(m) {
+    const paper = PAPERS[m.paper];
+    const wrongs = m.questions.map((q, i) => ({ q, i })).filter(({ q }) => q.result === "W");
+    if (!wrongs.length) {
+      return `
+        <h1>Wrong answers</h1>
+        <p class="hint">No wrong answers marked yet. Go back and tap &#10007; on the questions you got wrong.</p>
+        ${actions(goButton("answers", "Back", true), goButton("report", "See my report"))}`;
+    }
+    const sectional = m.format === "sectional" && m.subject;
+    const cards = wrongs
+      .map(({ q, i }) => {
+        const tag = q.conf === "S" ? `<span class="tag bad">Sure but wrong</span>` : q.conf ? `<span class="tag">${confLabel(q.conf)}</span>` : "";
+        const reasons = REASONS.map(
+          (r) => `<button type="button" class="chip" data-action="reason" data-q="${i}" data-val="${esc(r)}" aria-pressed="${q.reason === r}">${r}</button>`
+        ).join("");
+        return `<div class="card">
+          <div class="wc-head"><strong>Q${i + 1}</strong>${tag}</div>
+          ${sectional ? "" : `<select data-q="${i}" data-field="subject" aria-label="Subject for question ${i + 1}">${options(paper.subjects, q.subject, "Subject")}</select>`}
+          <div class="seg" data-reasons="${i}">${reasons}</div>
+          <input type="text" data-q="${i}" data-field="topic" value="${esc(q.topic)}" placeholder="Topic (optional), e.g. Ramsar sites" aria-label="Topic for question ${i + 1}">
+        </div>`;
+      })
+      .join("");
+    return `
+      <h1>Wrong answers (${wrongs.length})</h1>
+      <p class="hint">For each one, pick ${sectional ? "" : "the subject and "}why you got it wrong. Add the topic if you can: that builds your revise list. You can skip any of these.</p>
+      ${cards}
+      ${actions(goButton("answers", "Back", true), goButton("report", "See my report"))}`;
+  },
+
+  report(m) {
+    const paper = PAPERS[m.paper];
+    const a = analyse(m);
+    if (!a.attempted) {
+      return `
+        <h1>Report</h1>
+        <p class="hint">Mark at least a few answers as right or wrong to see your report.</p>
+        ${actions(goButton("answers", "Back to answers", true))}`;
+    }
+    const history = loggedMocks(m.paper);
+    const buckets = tally(history);
+    const across = history.length > 1 ? ` <span class="muted">across ${history.length} mocks</span>` : "";
+
+    const confRows = [...CONFIDENCE, { id: "none", label: "Not marked" }]
+      .filter((c) => c.id !== "none" || buckets.none.n)
+      .map((c) => {
+        const b = buckets[c.id];
+        const value = perAttempt(b, paper);
+        const cls = !b.n ? "" : value > 0 ? "good" : "bad";
+        return `<tr><td>${c.label}</td><td>${b.n}</td><td>${pct(b.right, b.n)}</td><td class="${cls}">${b.n ? signed(value) : "-"}</td></tr>`;
+      })
+      .join("");
+
+    const insights = [];
+    const sure = buckets.S;
+    const fifty = buckets.F;
+    const guess = buckets.G;
+    if (sure.n >= 5) {
+      const wrongShare = 1 - sure.right / sure.n;
+      insights.push(
+        wrongShare > 0.1
+          ? `Your "sure" answers are wrong ${pct(sure.n - sure.right, sure.n)} of the time. Those are facts you believe and shouldn't.`
+          : `Your "sure" answers hold up: right ${pct(sure.right, sure.n)} of the time.`
+      );
+    }
+    if (fifty.n >= 5) {
+      const v = perAttempt(fifty, paper);
+      insights.push(
+        v > BREAK_EVEN_BAND
+          ? `Your 50-50s are worth attempting: about ${signed(v)} marks each on average.`
+          : v < -BREAK_EVEN_BAND
+            ? `Your 50-50s are costing you about ${fmt(-v)} marks each. Skip more of them.`
+            : `Your 50-50s are roughly break-even (${signed(v)} marks each). Attempt only the ones where one option feels stronger.`
+      );
+    }
+    if (guess.n >= 5) {
+      const v = perAttempt(guess, paper);
+      insights.push(
+        v > BREAK_EVEN_BAND
+          ? `Even your guesses are paying off: ${signed(v)} marks each on average.`
+          : v < -BREAK_EVEN_BAND
+            ? `Your guesses lose about ${fmt(-v)} marks each. Skip the ones where you can't rule anything out.`
+            : `Your guesses are roughly break-even (${signed(v)} marks each). Attempt only the ones where you can rule out at least one option.`
+      );
+    }
+
+    let blankSection = "";
+    if (a.blank.F) {
+      let text;
+      if (fifty.n >= 5) {
+        const v = perAttempt(fifty, paper);
+        text =
+          v > 0
+            ? `You left <b>${a.blank.F}</b> questions blank after narrowing them to two. Your 50-50s are right ${pct(fifty.right, fifty.n)} of the time, so attempting them would have added about <b class="good">${fmt(a.blank.F * v)} marks</b>.`
+            : `You left <b>${a.blank.F}</b> questions blank after narrowing them to two. Your 50-50s are right only ${pct(fifty.right, fifty.n)} of the time, so leaving them blank was the right call.`;
+      } else {
+        text = `You left <b>${a.blank.F}</b> questions blank after narrowing them to two. Tag at least 5 attempted 50-50s to see whether skipping them costs you marks.`;
+      }
+      blankSection = `<h2>50-50s you left blank</h2><p>${text}</p>`;
+    }
+
+    let sureSection = "";
+    if (a.sureWrong.length) {
+      const subjects = countBy(a.sureWrong.map((s) => s.subject));
+      const top = Object.entries(subjects).sort((x, y) => y[1] - x[1]).map(([s, n]) => `${esc(s)} (${n})`).join(", ");
+      sureSection = `<h2>Sure but wrong</h2>
+        <p><b>${a.sureWrong.length}</b> answers you were sure about were wrong, costing <b class="bad">${fmt(a.sureWrong.length * paper.wrong)} marks</b> in negative marking. Questions ${a.sureWrong.map((s) => s.q).join(", ")}.</p>
+        <p class="hint">By subject: ${top}. Revise these first.</p>`;
+    }
+
+    const subjectSection = barsSection("Where the wrong answers were", a.bySubject, a.wrong);
+    const reasonEntries = Object.entries(a.byReason).sort((x, y) => y[1] - x[1]);
+    let reasonTip = "";
+    if (reasonEntries.length) {
+      const [topReason, topCount] = reasonEntries[0];
+      const tied = reasonEntries.length > 1 && reasonEntries[1][1] === topCount;
+      reasonTip = tied
+        ? "No single reason stands out yet."
+        : `Top reason: ${topReason} (${topCount} of ${a.wrong}). ${REASON_TIPS[topReason]}`;
+    }
+    const reasonSection = reasonEntries.length
+      ? barsSection("Why you got them wrong", a.byReason, a.wrong) + `<p class="hint">${reasonTip}</p>`
+      : "";
+
+    const seen = new Set();
+    const revise = [...a.revise]
+      .sort((x, y) => Number(y.sure) - Number(x.sure) || Number(y.reason === "Studied, forgot") - Number(x.reason === "Studied, forgot"))
+      .filter((r) => {
+        const key = r.topic.toLowerCase();
+        if (seen.has(key)) return false;
+        seen.add(key);
+        return true;
+      })
+      .slice(0, 8);
+    const reviseSection = revise.length
+      ? `<h2>Revise before your next mock</h2><ol class="insights">${revise.map((r) => `<li>${esc(r.topic)}${r.sure ? ` <span class="tag bad">Sure but wrong</span>` : ""}</li>`).join("")}</ol>`
+      : a.wrong
+        ? `<h2>Revise before your next mock</h2><p class="hint">Add topics on the Wrong ones screen to get a revise list here.</p>`
+        : "";
+
+    const trend =
+      history.length > 1
+        ? `<h2>Your ${paper.label} mocks so far</h2><table><tr><th>Mock</th><th>Score</th><th>Accuracy</th></tr>${[...history]
+            .sort((x, y) => (x.date < y.date ? -1 : x.date > y.date ? 1 : x.created - y.created))
+            .map((h) => {
+              const s = analyse(h);
+              return `<tr><td>${esc(h.date)} &middot; ${esc(h.testName || "Untitled")}</td><td>${fmt(s.score)}</td><td>${pct(s.right, s.attempted)}</td></tr>`;
+            })
+            .join("")}</table>`
+        : "";
+
+    return `
+      <h1>${esc(m.testName || "Mock")} report</h1>
+      <p class="hint">${esc(m.date)} &middot; ${paper.label}</p>
+      <div class="card">
+        <div class="score">${fmt(a.score)}<span> marks</span></div>
+        <p>Attempted ${a.attempted} of ${a.total} &middot; ${a.right} right &middot; ${a.wrong} wrong &middot; ${pct(a.right, a.attempted)} accuracy</p>
+        <p class="bad">Negative marking cost you ${fmt(a.wrong * paper.wrong)} marks.</p>
+      </div>
+
+      <h2>How your confidence did${across}</h2>
+      <table>
+        <tr><th>Confidence</th><th>Attempted</th><th>Right</th><th>Marks each</th></tr>
+        ${confRows}
+      </table>
+      <p class="hint small">"Marks each" is the average marks you gain per attempt. Any kind of question you get right more than 25% of the time is worth attempting.</p>
+      ${insights.length ? `<ul class="insights">${insights.map((t) => `<li>${t}</li>`).join("")}</ul>` : ""}
+      ${blankSection}
+      ${sureSection}
+      ${subjectSection}
+      ${reasonSection}
+      ${reviseSection}
+      ${trend}
+      ${actions(goButton("wrong", "Back", true), goButton("send", "Next: send"))}`;
+  },
+
+  send(m) {
+    const fb = m.feedback || {};
+    const questions = FEEDBACK.map(
+      ([key, prompt, choices]) => `<div class="field">${prompt}
+        <div class="seg" data-group="${key}">${choices
+          .map((c) => `<button type="button" class="chip" data-action="feedback" data-key="${key}" data-val="${esc(c)}" aria-pressed="${fb[key] === c}">${c}</button>`)
+          .join("")}</div>
+      </div>`
+    ).join("");
+    return `
+      <h1>Send to ${OWNER_NAME}</h1>
+      <p class="hint">Four quick questions, then send. Your answers here help the most.</p>
+      <label class="field">Your name
+        <input type="text" data-bind="name" value="${esc(store.name)}" placeholder="So ${OWNER_NAME} knows who sent it">
+      </label>
+      ${questions}
+      <label class="field">What was confusing, or what's missing?
+        <textarea data-feedback="comments" rows="3">${esc(fb.comments || "")}</textarea>
+      </label>
+      <p class="center">
+        <button type="button" class="link" data-action="csv">Download as CSV</button>
+        &middot;
+        <button type="button" class="link" data-action="home">All mocks</button>
+      </p>
+      ${actions(`<button type="button" class="btn secondary" data-action="copy">Copy</button>`, `<button type="button" class="btn" data-action="share">Send</button>`)}`;
+  },
+};
+
+function countBy(list) {
+  return list.reduce((acc, key) => ((acc[key] = (acc[key] || 0) + 1), acc), {});
+}
+
+function barsSection(title, counts, total) {
+  const entries = Object.entries(counts).sort((x, y) => y[1] - x[1]);
+  if (!entries.length) return "";
+  const max = entries[0][1];
+  return `<h2>${title}</h2><div class="bars">${entries
+    .map(
+      ([label, n]) => `<div>
+        <div class="bar-label"><span>${esc(label)}</span><span class="muted">${n} of ${total}</span></div>
+        <div class="bar"><span style="width:${Math.round((100 * n) / max)}%"></span></div>
+      </div>`
+    )
+    .join("")}</div>`;
+}
+
+function render() {
+  const mock = currentMock();
+  if (store.view !== "home" && !mock) store.view = "home";
+  renderTopbar(mock);
+  app.innerHTML = views[store.view](mock);
+}
+
+function go(view) {
+  store.view = view;
+  save();
+  render();
+  window.scrollTo(0, 0);
+}
+
+function updateRow(mock, i) {
+  const row = app.querySelector(`[data-row="${i}"]`);
+  if (row) row.outerHTML = rowHtml(mock.questions[i], i);
+  const live = document.getElementById("live");
+  if (live) live.innerHTML = liveHtml(mock);
+}
+
+function pressInGroup(container, value) {
+  container.querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.val === value)));
+}
+
+function csvCell(value) {
+  const s = String(value ?? "");
+  return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+}
+
+function dataRows(mock) {
+  return mock.questions
+    .map((q, i) => ({ q, i }))
+    .filter(({ q }) => q.conf || q.result)
+    .map(({ q, i }) =>
+      [i + 1, q.conf ? confLabel(q.conf) : "", q.result === "R" ? "Right" : q.result === "W" ? "Wrong" : "Blank", subjectOf(mock, q) || "", q.reason, q.topic]
+        .map(csvCell)
+        .join(",")
+    );
+}
+
+function shareText(mock) {
+  const paper = PAPERS[mock.paper];
+  const a = analyse(mock);
+  const fb = mock.feedback || {};
+  const format = mock.format === "sectional" ? `Sectional: ${mock.subject || "subject not set"}` : "Full-length";
+  return [
+    `Mock Log from ${store.name || "(no name)"}`,
+    `${mock.testName || "Untitled mock"} | ${mock.date} | ${paper.label} | ${format} | ${a.total} questions`,
+    `Score ${fmt(a.score)} | attempted ${a.attempted} | right ${a.right} | wrong ${a.wrong}`,
+    "",
+    "Feedback",
+    ...FEEDBACK.map(([key, prompt]) => `${prompt} ${fb[key] || "-"}`),
+    `Comments: ${fb.comments || "-"}`,
+    "",
+    "Data: question,confidence,result,subject,reason,topic",
+    ...dataRows(mock).map((row) => row.replace(/,+$/, "")),
+  ].join("\n");
+}
+
+function toast(message) {
+  const el = document.createElement("div");
+  el.className = "toast";
+  el.textContent = message;
+  document.body.appendChild(el);
+  setTimeout(() => el.remove(), 2200);
+}
+
+async function copyText(text) {
+  try {
+    await navigator.clipboard.writeText(text);
+  } catch (err) {
+    const area = document.createElement("textarea");
+    area.value = text;
+    document.body.appendChild(area);
+    area.select();
+    document.execCommand("copy");
+    area.remove();
+  }
+  toast(`Copied. Paste it in your chat with ${OWNER_NAME}.`);
+}
+
+async function shareMock(mock) {
+  const text = shareText(mock);
+  if (navigator.share) {
+    try {
+      await navigator.share({ title: "Mock Log", text });
+      return;
+    } catch (err) {
+      if (err.name === "AbortError") return;
+    }
+  }
+  window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, "_blank");
+}
+
+function downloadCsv(mock) {
+  const header = "name,test,date,paper,format,question,confidence,result,subject,reason,topic";
+  const prefix = [store.name, mock.testName, mock.date, mock.paper, mock.format].map(csvCell).join(",");
+  const csv = [header, ...dataRows(mock).map((row) => `${prefix},${row}`)].join("\n");
+  const link = document.createElement("a");
+  link.href = URL.createObjectURL(new Blob([csv], { type: "text/csv" }));
+  link.download = `mock-log-${mock.date}.csv`;
+  link.click();
+  URL.revokeObjectURL(link.href);
+}
+
+document.addEventListener("click", (event) => {
+  const el = event.target.closest("[data-action]");
+  if (!el) return;
+  const mock = currentMock();
+  const i = Number(el.dataset.q);
+  const val = el.dataset.val;
+
+  switch (el.dataset.action) {
+    case "new": {
+      const m = newMock();
+      store.mocks.push(m);
+      store.currentId = m.id;
+      go("setup");
+      break;
+    }
+    case "open": {
+      store.currentId = el.dataset.id;
+      const m = currentMock();
+      go(m && m.questions.some((q) => q.result) ? "report" : "setup");
+      break;
+    }
+    case "delete":
+      if (confirm("Delete this mock?")) {
+        store.mocks = store.mocks.filter((m) => m.id !== el.dataset.id);
+        save();
+        render();
+      }
+      break;
+    case "home":
+      go("home");
+      break;
+    case "go":
+      go(el.dataset.view);
+      break;
+    case "set":
+      mock[el.dataset.field] = val;
+      if (el.dataset.field === "paper") {
+        resize(mock, PAPERS[val].questions);
+        mock.subject = "";
+      }
+      save();
+      render();
+      break;
+    case "conf":
+    case "result": {
+      const key = el.dataset.action;
+      const q = mock.questions[i];
+      q[key] = q[key] === val ? null : val;
+      save();
+      updateRow(mock, i);
+      break;
+    }
+    case "reason": {
+      const q = mock.questions[i];
+      q.reason = q.reason === val ? "" : val;
+      save();
+      pressInGroup(el.parentElement, q.reason);
+      break;
+    }
+    case "feedback": {
+      const key = el.dataset.key;
+      mock.feedback[key] = mock.feedback[key] === val ? "" : val;
+      save();
+      pressInGroup(el.parentElement, mock.feedback[key]);
+      break;
+    }
+    case "share":
+      shareMock(mock);
+      break;
+    case "copy":
+      copyText(shareText(mock));
+      break;
+    case "csv":
+      downloadCsv(mock);
+      break;
+  }
+});
+
+document.addEventListener("input", (event) => {
+  const el = event.target;
+  const mock = currentMock();
+  if (el.dataset.bind === "name") {
+    store.name = el.value;
+  } else if (el.dataset.mock && el.dataset.mock !== "count" && el.tagName === "INPUT") {
+    mock[el.dataset.mock] = el.value;
+  } else if (el.dataset.field === "topic") {
+    mock.questions[Number(el.dataset.q)].topic = el.value;
+  } else if (el.dataset.feedback) {
+    mock.feedback[el.dataset.feedback] = el.value;
+  } else {
+    return;
+  }
+  save();
+});
+
+document.addEventListener("change", (event) => {
+  const el = event.target;
+  const mock = currentMock();
+  if (!mock) return;
+  if (el.dataset.mock === "count") {
+    resize(mock, Number(el.value));
+    el.value = mock.questions.length;
+  } else if (el.dataset.mock === "subject") {
+    mock.subject = el.value;
+  } else if (el.dataset.field === "subject") {
+    mock.questions[Number(el.dataset.q)].subject = el.value;
+  } else {
+    return;
+  }
+  save();
+});
+
+render();
+</script>
+</body>
+</html>
